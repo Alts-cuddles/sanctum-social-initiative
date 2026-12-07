@@ -4,13 +4,76 @@
 
 export const MODULE_ID = "sanctum-social-initiative";
 export const SOCIAL_FLAG = "social";
+export const INVESTIGATION_FLAG = "investigation";
 export const CHARISMATIC_IMPACT = "Charismatic Impact";
+
+function readFlag(combat, key) {
+  if (!combat) return false;
+  if (typeof combat.getFlag === "function") return Boolean(combat.getFlag(MODULE_ID, key));
+  return Boolean(combat.flags?.[MODULE_ID]?.[key]);
+}
 
 /** True when the encounter carries this module's social flag. */
 export function isSocialCombat(combat) {
-  if (!combat) return false;
-  if (typeof combat.getFlag === "function") return Boolean(combat.getFlag(MODULE_ID, SOCIAL_FLAG));
-  return Boolean(combat.flags?.[MODULE_ID]?.[SOCIAL_FLAG]);
+  return readFlag(combat, SOCIAL_FLAG);
+}
+
+/** True when the encounter carries this module's investigation flag. */
+export function isInvestigationCombat(combat) {
+  return readFlag(combat, INVESTIGATION_FLAG);
+}
+
+/**
+ * Combat update object that turns a mode on or off.
+ * Modes are mutually exclusive: turning one on turns the other off.
+ *
+ * @param {"social"|"investigation"} mode
+ * @param {boolean} enabled
+ * @returns {object}
+ */
+export function combatModeUpdate(mode, enabled) {
+  const on = Boolean(enabled);
+  if (mode === "social") {
+    const update = { [`flags.${MODULE_ID}.${SOCIAL_FLAG}`]: on };
+    if (on) update[`flags.${MODULE_ID}.${INVESTIGATION_FLAG}`] = false;
+    return update;
+  }
+  if (mode === "investigation") {
+    const update = { [`flags.${MODULE_ID}.${INVESTIGATION_FLAG}`]: on };
+    if (on) update[`flags.${MODULE_ID}.${SOCIAL_FLAG}`] = false;
+    return update;
+  }
+  return {};
+}
+
+
+/**
+ * Tracker-header toggle state for the current encounter.
+ * `localize` is game.i18n.localize in Foundry, or a stand-in in tests.
+ */
+export function trackerToggleState(combat, localize) {
+  const social = isSocialCombat(combat);
+  const investigation = isInvestigationCombat(combat);
+  return [
+    {
+      className: "sit-toggle",
+      active: social,
+      tooltipKey: social ? "SIT.Toggle.Disable" : "SIT.Toggle.Enable",
+      tooltip: localize(social ? "SIT.Toggle.Disable" : "SIT.Toggle.Enable"),
+      icon: '<i class="fas fa-comments"></i>',
+      mode: "social",
+      nextEnabled: !social,
+    },
+    {
+      className: "sit-investigate-toggle",
+      active: investigation,
+      tooltipKey: investigation ? "SIT.Investigation.Toggle.Disable" : "SIT.Investigation.Toggle.Enable",
+      tooltip: localize(investigation ? "SIT.Investigation.Toggle.Disable" : "SIT.Investigation.Toggle.Enable"),
+      icon: '<i class="fas fa-magnifying-glass"></i>',
+      mode: "investigation",
+      nextEnabled: !investigation,
+    },
+  ];
 }
 
 /**

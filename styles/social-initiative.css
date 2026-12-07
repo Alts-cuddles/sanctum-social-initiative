@@ -1,6 +1,7 @@
 /* Sanctum Social Initiative */
 
-#combat .sit-toggle.active {
+#combat .sit-toggle.active,
+#combat .sit-investigate-toggle.active {
   color: var(--color-text-hyperlink, #ff6400);
 }
 

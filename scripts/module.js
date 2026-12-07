@@ -7,16 +7,24 @@
  *   2. Active Effects on bonuses.initiative (Speedware) are not added.
  *   3. Role initiative mods (Solo Initiative Reaction) are not added.
  *   4. Charismatic Impact rank, plus Active Effects on bonuses.charismaticImpact, is added.
+ * Investigation/Infiltration uses CPR's normal initiative roll unchanged; it only
+ * sets a combat flag, a tracker label, and a magnifying-glass toggle.
  * Everything else is still CPR's normal initiative and the core Combat Tracker.
  */
 import { CPRInitiative } from "/systems/cyberpunk-red-core/modules/rolls/cpr-rolls.js";
 import CPRMod from "/systems/cyberpunk-red-core/modules/rolls/cpr-modifiers.js";
 import SystemUtils from "/systems/cyberpunk-red-core/modules/utils/cpr-systemUtils.js";
-import { MODULE_ID, SOCIAL_FLAG, isSocialCombat, findCharismaticImpact } from "./social-initiative.js";
+import {
+  MODULE_ID,
+  isSocialCombat,
+  combatModeUpdate,
+  findCharismaticImpact,
+  trackerToggleState,
+} from "./social-initiative.js";
 
 const TARGET = "CONFIG.Combatant.documentClass.prototype.getInitiativeRoll";
 
-async function socialGetInitiativeRoll(wrapped, formula) {
+export async function socialGetInitiativeRoll(wrapped, formula) {
   const { actor } = this.token;
   if (!isSocialCombat(this.combat) || !["character", "mook"].includes(actor?.type)) {
     return wrapped(formula);
@@ -56,25 +64,44 @@ function registerWrapper() {
   };
 }
 
-/** GM-only toggle in the tracker header. */
-function addSocialToggle(app, html) {
+function trackerRoot(html) {
+  return html instanceof HTMLElement ? html : (html[0] || html);
+}
+
+function trackerNav(root) {
+  return root?.querySelector?.("nav.encounters") || root?.find?.("nav.encounters")?.[0];
+}
+
+function addModeToggle(nav, { className, active, tooltip, icon, onClick }) {
+  if (nav.querySelector(`.${className}`)) return;
+  const button = document.createElement("a");
+  button.className = `combat-button ${className}${active ? " active" : ""}`;
+  button.dataset.tooltip = tooltip;
+  button.innerHTML = icon;
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    onClick();
+  });
+  nav.append(button);
+}
+
+/** GM-only toggles in the tracker header. */
+function addTrackerToggles(app, html) {
   if (!game.user.isGM) return;
   const combat = app.viewed;
   if (!combat) return;
-  const root = html instanceof HTMLElement ? html : (html[0] || html);
-  const nav = root?.querySelector?.("nav.encounters") || root?.find?.("nav.encounters")?.[0];
-  if (!nav || nav.querySelector(".sit-toggle")) return;
+  const nav = trackerNav(trackerRoot(html));
+  if (!nav) return;
 
-  const social = isSocialCombat(combat);
-  const button = document.createElement("a");
-  button.className = `combat-button sit-toggle${social ? " active" : ""}`;
-  button.dataset.tooltip = game.i18n.localize(social ? "SIT.Toggle.Disable" : "SIT.Toggle.Enable");
-  button.innerHTML = '<i class="fas fa-comments"></i>';
-  button.addEventListener("click", (event) => {
-    event.preventDefault();
-    combat.setFlag(MODULE_ID, SOCIAL_FLAG, !social);
-  });
-  nav.append(button);
+  for (const toggle of trackerToggleState(combat, game.i18n.localize.bind(game.i18n))) {
+    addModeToggle(nav, {
+      className: toggle.className,
+      active: toggle.active,
+      tooltip: toggle.tooltip,
+      icon: toggle.icon,
+      onClick: () => combat.update(combatModeUpdate(toggle.mode, toggle.nextEnabled)),
+    });
+  }
 }
 
 async function toggleSocialForTokens(token) {
@@ -88,7 +115,7 @@ async function toggleSocialForTokens(token) {
   }
 
   if (!isSocialCombat(combat)) {
-    await combat.setFlag(MODULE_ID, SOCIAL_FLAG, true);
+    await combat.update(combatModeUpdate("social", true));
   }
 
   const toAdd = [];
@@ -139,5 +166,5 @@ function addTokenHudButton(hud, html, data) {
 }
 
 Hooks.once("setup", registerWrapper);
-Hooks.on("renderCombatTracker", addSocialToggle);
+Hooks.on("renderCombatTracker", addTrackerToggles);
 Hooks.on("renderTokenHUD", addTokenHudButton);
