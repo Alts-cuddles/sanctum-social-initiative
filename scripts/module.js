@@ -17,9 +17,11 @@ import SystemUtils from "/systems/cyberpunk-red-core/modules/utils/cpr-systemUti
 import {
   MODULE_ID,
   isSocialCombat,
+  isInvestigationCombat,
   combatModeUpdate,
   findCharismaticImpact,
   trackerToggleState,
+  hudTokenTogglePlan,
 } from "./social-initiative.js";
 
 const TARGET = "CONFIG.Combatant.documentClass.prototype.getInitiativeRoll";
@@ -104,7 +106,27 @@ function addTrackerToggles(app, html) {
   }
 }
 
-async function toggleSocialForTokens(token) {
+/**
+ * Token HUD mode buttons (GM only). Both work the same way:
+ * clicking adds or removes the selected token(s) in the current encounter (creating one if needed)
+ * and marks that encounter with the button's mode. Marking it switches the other mode off.
+ */
+const HUD_MODES = {
+  social: {
+    className: "sit-hud-social",
+    icon: '<i class="fas fa-comments"></i>',
+    tooltipKey: "SIT.HUD.Toggle",
+    isMode: isSocialCombat,
+  },
+  investigation: {
+    className: "sit-hud-investigation",
+    icon: '<i class="fas fa-magnifying-glass"></i>',
+    tooltipKey: "SIT.Investigation.HUD.Toggle",
+    isMode: isInvestigationCombat,
+  },
+};
+
+export async function toggleModeForTokens(mode, token) {
   if (!game.user.isGM) return;
   const tokens = canvas.tokens.controlled.length ? canvas.tokens.controlled : [token];
   if (!tokens.length) return;
@@ -114,54 +136,78 @@ async function toggleSocialForTokens(token) {
     combat = await Combat.create({ scene: canvas.scene.id, active: true });
   }
 
-  if (!isSocialCombat(combat)) {
-    await combat.update(combatModeUpdate("social", true));
+  if (!HUD_MODES[mode].isMode(combat)) {
+    await combat.update(combatModeUpdate(mode, true));
   }
 
-  const toAdd = [];
-  const toRemove = [];
-  for (const t of tokens) {
-    const existing = combat.combatants.find(c => c.tokenId === t.id);
-    if (existing) toRemove.push(existing.id);
-    else toAdd.push({ tokenId: t.id, sceneId: canvas.scene.id, actorId: t.actor?.id, hidden: t.document.hidden });
-  }
+  const { toAdd, toRemove } = hudTokenTogglePlan(combat.combatants, tokens.map((t) => t.id));
+  const addData = toAdd.map((tokenId) => {
+    const t = tokens.find((tok) => tok.id === tokenId);
+    return { tokenId: t.id, sceneId: canvas.scene.id, actorId: t.actor?.id, hidden: t.document.hidden };
+  });
 
   if (toRemove.length) await combat.deleteEmbeddedDocuments("Combatant", toRemove);
-  if (toAdd.length) await combat.createEmbeddedDocuments("Combatant", toAdd);
+  if (addData.length) await combat.createEmbeddedDocuments("Combatant", addData);
 }
 
-function addTokenHudButton(hud, html, data) {
-  if (!game.user.isGM) return;
+function hudColumn(html) {
   const root = html instanceof HTMLElement ? html : (html[0] || html);
   // Robust column finder for different Foundry versions
-  const col = root.querySelector(".col.right")
+  return root.querySelector(".col.right")
     || root.querySelector(".column.right")
     || root.querySelector(".right")
     || root.querySelector("[class*='right']")
     || root;
-  if (!col || col.querySelector(".sit-hud-social")) return;
+}
 
-  const tokenId = data._id || data.id || hud.object?.id;
+function makeHudButton(mode, hud, tokenId) {
+  const spec = HUD_MODES[mode];
   const combat = game.combat;
-  const inSocial = combat && isSocialCombat(combat) && combat.combatants.some(c => c.tokenId === tokenId);
+  const active = combat && spec.isMode(combat) && combat.combatants.some(c => c.tokenId === tokenId);
 
   const button = document.createElement("div");
-  button.className = `control-icon sit-hud-social${inSocial ? " active" : ""}`;
-  button.title = game.i18n.localize("SIT.HUD.Toggle");
-  button.innerHTML = '<i class="fas fa-comments"></i>';
+  button.className = `control-icon ${spec.className}${active ? " active" : ""}`;
+  button.title = game.i18n.localize(spec.tooltipKey);
+  button.innerHTML = spec.icon;
   button.addEventListener("click", (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
-    toggleSocialForTokens(hud.object);
+    toggleModeForTokens(mode, hud.object);
   });
+  return button;
+}
 
-  // Prefer placing after the combat button
-  const combatIcon = col.querySelector(".fa-swords, .fa-fist-raised, [data-action='combat']");
-  const combatBtn = combatIcon?.closest(".control-icon");
-  if (combatBtn) {
-    combatBtn.after(button);
-  } else {
-    col.append(button);
+export function addTokenHudButton(hud, html, data) {
+  if (!game.user.isGM) return;
+  const col = hudColumn(html);
+  if (!col) return;
+  const tokenId = data._id || data.id || hud.object?.id;
+
+  // Social: prefer placing after the combat button
+  if (!col.querySelector(".sit-hud-social")) {
+    const socialButton = makeHudButton("social", hud, tokenId);
+    const combatIcon = col.querySelector(".fa-swords, .fa-fist-raised, [data-action='combat']");
+    const combatBtn = combatIcon?.closest(".control-icon");
+    if (combatBtn) {
+      combatBtn.after(socialButton);
+    } else {
+      col.append(socialButton);
+    }
+  }
+
+  // Investigation/Infiltration: right under the social button (else after combat)
+  if (!col.querySelector(".sit-hud-investigation")) {
+    const investigationButton = makeHudButton("investigation", hud, tokenId);
+    const socialBtn = col.querySelector(".sit-hud-social");
+    const combatIcon = col.querySelector(".fa-swords, .fa-fist-raised, [data-action='combat']");
+    const combatBtn = combatIcon?.closest(".control-icon");
+    if (socialBtn) {
+      socialBtn.after(investigationButton);
+    } else if (combatBtn) {
+      combatBtn.after(investigationButton);
+    } else {
+      col.append(investigationButton);
+    }
   }
 }
 

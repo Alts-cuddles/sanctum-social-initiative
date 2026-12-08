@@ -2,6 +2,7 @@
   "SIT.Toggle.Enable": "Social initiative: off (click to use COOL + Charismatic Impact)",
   "SIT.Toggle.Disable": "Social initiative: on (click to return to normal combat initiative)",
   "SIT.HUD.Toggle": "Toggle Social Initiative",
+  "SIT.Investigation.HUD.Toggle": "Toggle Investigation/Infiltration",
   "SIT.Investigation.Toggle.Enable": "Investigation/Infiltration: off (click to mark this encounter as Investigation/Infiltration)",
   "SIT.Investigation.Toggle.Disable": "Investigation/Infiltration: on (click to return to normal combat initiative)"
 }

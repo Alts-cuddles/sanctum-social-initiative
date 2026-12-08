@@ -177,8 +177,8 @@ function add(name, fn) {
   tests.push(() => test(name, fn));
 }
 
-add("version is 2.3.0", () => {
-  assert.equal(moduleJson.version, "2.3.0");
+add("version is 2.4.0", () => {
+  assert.equal(moduleJson.version, "2.4.0");
 });
 
 add("flag helpers: neither flag means normal combat", () => {
@@ -333,7 +333,8 @@ add("findCharismaticImpact is unchanged", () => {
 add("module.js still overrides the roll only when the social flag is set", () => {
   assert.match(moduleJs, /if \(!isSocialCombat\(this\.combat\) \|\| !\["character", "mook"\]\.includes\(actor\?\.type\)\)/);
   assert.equal(/isInvestigationCombat\([^)]*\)[^\n]*return wrapped/.test(moduleJs), false);
-  assert.match(moduleJs, /combatModeUpdate\("social", true\)/);
+  assert.match(moduleJs, /await combat\.update\(combatModeUpdate\(mode, true\)\)/);
+  assert.match(moduleJs, /social: \{[^}]*isMode: isSocialCombat,/s);
   assert.match(moduleJs, /trackerToggleState/);
   assert.match(helpersJs, /fa-magnifying-glass/);
   assert.match(helpersJs, /INVESTIGATION_FLAG = "investigation"/);

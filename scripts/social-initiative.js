@@ -77,6 +77,23 @@ export function trackerToggleState(combat, localize) {
 }
 
 /**
+ * Membership changes for a token HUD mode button, the same for Social and
+ * Investigation/Infiltration: a token already in the encounter is removed, any other token is added.
+ * Returns combatant ids to delete and token ids to add.
+ */
+export function hudTokenTogglePlan(combatants, tokenIds) {
+  const list = Array.from(combatants ?? []);
+  const toAdd = [];
+  const toRemove = [];
+  for (const tokenId of tokenIds ?? []) {
+    const existing = list.find((c) => c.tokenId === tokenId);
+    if (existing) toRemove.push(existing.id);
+    else toAdd.push(tokenId);
+  }
+  return { toAdd, toRemove };
+}
+
+/**
  * Highest Charismatic Impact rank on the actor's role items, read the same way
  * CPRRole.getRoleRoll reads role ranks (main ability on system.rank, sub-abilities
  * on system.abilities[].rank). Returns null when the actor doesn't have it.
