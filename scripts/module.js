@@ -2,7 +2,7 @@
  * Sanctum Social Initiative
  *
  * In an encounter flagged as social, CPRCombatant.getInitiativeRoll is replaced by a
- * copy of CPR 0.92.4's own character/mook branch with four changes:
+ * copy of CPR 0.92.4's (and 0.93's) own character/mook branch with four changes:
  *   1. The stat is COOL instead of REF.
  *   2. Active Effects on bonuses.initiative (Speedware) are not added.
  *   3. Role initiative mods (Solo Initiative Reaction) are not added.
@@ -26,13 +26,26 @@ import {
 
 const TARGET = "CONFIG.Combatant.documentClass.prototype.getInitiativeRoll";
 
+/**
+ * Build the initiative roll the same way CPR's own getInitiativeRoll does:
+ * CPR 0.93 (Foundry V13) uses CPRInitiative.create(...), because CPRInitiative now extends
+ * Foundry's Roll and its constructor takes (formula, data, options); CPR 0.92.4 (V12) has no
+ * create() and uses the constructor with the same four arguments.
+ */
+export function makeInitiative(name, formula, statName, statValue) {
+  if (typeof CPRInitiative.create === "function") {
+    return CPRInitiative.create(name, formula, statName, statValue);
+  }
+  return new CPRInitiative(name, formula, statName, statValue);
+}
+
 export async function socialGetInitiativeRoll(wrapped, formula) {
   const { actor } = this.token;
   if (!isSocialCombat(this.combat) || !["character", "mook"].includes(actor?.type)) {
     return wrapped(formula);
   }
 
-  const cprInitiative = new CPRInitiative(
+  const cprInitiative = makeInitiative(
     actor.name,
     formula,
     SystemUtils.Localize("CPR.global.stats.cool"),

@@ -163,8 +163,8 @@ let passed = 0;
 const tests = [];
 const add = (name, fn) => tests.push([name, fn]);
 
-add("version is 2.4.0", () => {
-  assert.equal(moduleJson.version, "2.4.0");
+add("version is 2.4.1", () => {
+  assert.equal(moduleJson.version, "2.4.1");
 });
 
 add("HUD shows Combat, Social, Investigation/Infiltration in that order (GM)", () => {
@@ -393,11 +393,12 @@ add("HUD mode flags use the same combatModeUpdate as the tracker toggles (one mo
   assert.match(src, /await combat\.update\(combatModeUpdate\(mode, true\)\)/);
 });
 
-add("initiative roll code is unchanged from 2.3.0", () => {
+add("initiative roll code is unchanged from 2.3.0 (apart from the V12/V13 roll construction)", () => {
   const cur = fs.readFileSync(path.join(root, "scripts/module.js"), "utf8");
   const old = fs.readFileSync(path.join(root, "tests/reference-2.3.0/module.js"), "utf8");
   const slice = (s) => s.slice(s.indexOf("export async function socialGetInitiativeRoll"), s.indexOf("function trackerRoot"));
-  assert.equal(slice(cur), slice(old));
+  // 2.4.1: the roll is built through makeInitiative (create() on CPR 0.93, the constructor on 0.92.4)
+  assert.equal(slice(cur).replace("makeInitiative(", "new CPRInitiative("), slice(old));
 });
 
 for (const [name, fn] of tests) {

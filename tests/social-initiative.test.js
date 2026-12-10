@@ -177,8 +177,8 @@ function add(name, fn) {
   tests.push(() => test(name, fn));
 }
 
-add("version is 2.4.0", () => {
-  assert.equal(moduleJson.version, "2.4.0");
+add("version is 2.4.1", () => {
+  assert.equal(moduleJson.version, "2.4.1");
 });
 
 add("flag helpers: neither flag means normal combat", () => {
@@ -338,6 +338,36 @@ add("module.js still overrides the roll only when the social flag is set", () =>
   assert.match(moduleJs, /trackerToggleState/);
   assert.match(helpersJs, /fa-magnifying-glass/);
   assert.match(helpersJs, /INVESTIGATION_FLAG = "investigation"/);
+});
+
+add("V13 / CPR 0.93: the social roll is built with CPRInitiative.create (CPR's own way)", async () => {
+  const { makeInitiative } = await import("../scripts/module.js");
+  const calls = [];
+  const orig = CPRInitiative.create;
+  CPRInitiative.create = function create(...args) { calls.push(args); return orig.apply(this, args); };
+  try {
+    const r = makeInitiative("Rocker", "1d10", "COOL", 7);
+    assert.deepEqual(calls, [["Rocker", "1d10", "COOL", 7]]);
+    assert.equal(r.statValue, 7);
+  } finally {
+    CPRInitiative.create = orig;
+  }
+});
+
+add("V12 / CPR 0.92.4 (no create): the social roll uses the constructor, as before", async () => {
+  const { makeInitiative } = await import("../scripts/module.js");
+  const orig = CPRInitiative.create;
+  delete CPRInitiative.create;
+  try {
+    assert.equal(CPRInitiative.create, undefined);
+    const r = makeInitiative("Rocker", "1d10", "COOL", 7);
+    assert.ok(r instanceof CPRInitiative);
+    assert.equal(r.name, "Rocker");
+    assert.equal(r.formula, "1d10");
+    assert.equal(r.statValue, 7);
+  } finally {
+    CPRInitiative.create = orig;
+  }
 });
 
 for (const run of tests) {

@@ -29,6 +29,9 @@ If you switch after rolling, reset and re-roll.
 
 ## Changelog
 
+### 2.4.1
+- Works on Foundry V12 with CPR 0.92.4 and Foundry V13 with CPR 0.93. On CPR 0.93 the social roll is built with `CPRInitiative.create(...)`, the same way CPR 0.93 builds its own initiative roll (0.93's constructor takes a dice formula, so the old call read the actor's name as the formula). V12 is unchanged. Manifest: verified 13, maximum 13.
+
 ### 2.4.0
 - Added a magnifying-glass **Investigation/Infiltration** button to the token right-click menu, right under the Social speech-bubble button. Like the Social button, it adds or removes the selected token(s) in the current encounter (creating one if needed) and marks that encounter as Investigation/Infiltration, switching Social off. It is highlighted when the token is in an Investigation/Infiltration encounter. Investigation/Infiltration still rolls normal CPR combat initiative.
 
